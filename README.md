@@ -6,7 +6,7 @@ A Home Assistant card for a Yoto player, using the built-in [Yoto integration](h
 - **Controls:** play/pause, stop, library and a sleep timer.
 - **Library:** opens inside the card. A searchable grid of covers, then a card's chapters with "Play from the start" on top.
 - **Today:** the history button opens a slim bar of playing and paused time from midnight to now.
-- **Idle:** one "Choose a card" button.
+- **Idle:** a slim row with a "Choose a card" button. It grows into the player when something starts.
 
 It uses your Home Assistant theme's colours.
 

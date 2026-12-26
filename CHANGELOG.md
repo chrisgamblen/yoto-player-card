@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1
+
+- Idle is now a single slim row that grows into the player when something starts.
+
 ## v0.2.0
 
 First release.

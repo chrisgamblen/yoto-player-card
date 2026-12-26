@@ -5,7 +5,7 @@
  * <yoto-library-panel>  the card library (cover grid, search, chapters); the player opens it
  *                       in place, or a host card can show it somewhere else (see README, "Embedding")
  */
-const YP_VERSION = "0.2.0";
+const YP_VERSION = "0.2.1";
 const YP_LIB_TTL = 600000;    // reuse a fetched library for 10 minutes
 const YP_START_WAIT = 20000;  // how long "Starting…" stays up if the player never answers
 const YP_LIB = new Map();     // library per player, shared by every card on the page
@@ -266,7 +266,7 @@ class YotoPlayerCard extends HTMLElement {
       { name: "sleep_timer", selector: { entity: { domain: "timer" } } },
     ] };
   }
-  getCardSize() { return 3; }
+  getCardSize() { return this._loaded === false ? 1 : 3; }
   getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
   setConfig(c) {
@@ -334,7 +334,13 @@ class YotoPlayerCard extends HTMLElement {
       .hrs span{position:absolute;transform:translateX(-50%)}.hrs span:first-child{transform:none}.hrs span:last-child{left:auto;right:0;transform:none}
       .ctl{display:flex;gap:8px}.gap{flex:1}
       .ctl .btn{width:44px}.ctl .wide{width:auto}
-      .choose{flex:1}
+      /* nothing on: one row, name on the left and the button on the right */
+      ha-card.slim:not(.browsing){padding:8px 8px 8px 12px}
+      .slim .player{display:flex;flex-wrap:wrap;gap:8px}
+      .slim .top{flex:1 1 0;min-width:0;min-height:0;gap:4px}.slim .top .cover{display:none}
+      .slim .hist{align-self:center;margin:0}
+      .slim .today{flex:1 0 100%;box-sizing:border-box;padding-right:4px}
+      .choose.short span{display:none}.choose.short{padding:0;width:44px}
       .sleep{min-width:92px;font-size:13px}.sleep span{font-variant-numeric:tabular-nums}
       .sleep.run{color:var(--warning-color,#ffa600);border-color:var(--warning-color,#ffa600);background:color-mix(in srgb,var(--warning-color,#ffa600) 12%,transparent)}
       .hand{transform-origin:8px 9px;transform-box:view-box}.sleep.run .hand{animation:yp-hand 12s steps(12) infinite}
@@ -416,7 +422,9 @@ class YotoPlayerCard extends HTMLElement {
     this._prog = live && dur > 0 && a.media_position != null && isFinite(pos) ? { dur, pos, upd, playing: st.state === "playing" } : null;
     this._progress();
 
-    const loaded = live || !!pend;
+    const loaded = live || !!pend, was = this._loaded, h = was != null && was !== loaded ? E.card.offsetHeight : 0;
+    this._loaded = loaded;
+    E.card.classList.toggle("slim", !loaded);
     E.pp.hidden = E.stop.hidden = E.gap.hidden = E.lib.hidden = !loaded;
     E.choose.hidden = loaded;
     E.pp.disabled = E.stop.disabled = !live;
@@ -428,11 +436,16 @@ class YotoPlayerCard extends HTMLElement {
     // nothing to fade out while idle, so the timer only shows then if it's still running
     E.sleep.hidden = !tm || tm.state === "unavailable" || !(loaded || run);
     E.sleep.classList.toggle("run", run);
+    // a timer still running takes the room of the button's words
+    E.choose.classList.toggle("short", run);
+    E.choose.setAttribute("aria-label", "Choose a card");
     if (!this._end) ypText(E.sleepText, run ? this._hms(tm.attributes.remaining) : "Timer");
 
     clearInterval(this._timer); this._timer = null;
     this._tick();
     this._marquees();
+    // grow into the player, and back, instead of jumping
+    if (h && !this._panel && !matchMedia("(prefers-reduced-motion:reduce)").matches) E.card.animate([{ height: `${h}px` }, { height: `${E.card.offsetHeight}px` }], { duration: 220, easing: "ease-out" });
   }
 
   _hms(s) { return ypClock(String(s || "0:00:00").split(":").reduce((x, y) => x * 60 + Math.floor(+y), 0)); }
@@ -537,11 +550,13 @@ class YotoPlayerCard extends HTMLElement {
     p.addEventListener("yoto-library-close", (e) => { e.stopPropagation(); this._closeLibrary(); });
     this._panel = p;
     this._el.player.hidden = true;
+    this._el.card.classList.add("browsing");
     this._el.card.append(p);
   }
   _closeLibrary() {
     if (!this._panel) return;
     this._panel.remove(); this._panel = null;
+    this._el.card.classList.remove("browsing");
     this._el.player.hidden = false;
     this._update(true);
   }
