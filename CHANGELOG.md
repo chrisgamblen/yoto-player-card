@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.3
+
+- More room around Today, with a faint line above it.
+
 ## v0.2.2
 
 - The history button stays in the same place when the card is idle.

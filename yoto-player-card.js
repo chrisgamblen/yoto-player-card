@@ -5,7 +5,7 @@
  * <yoto-library-panel>  the card library (cover grid, search, chapters); the player opens it
  *                       in place, or a host card can show it somewhere else (see README, "Embedding")
  */
-const YP_VERSION = "0.2.2";
+const YP_VERSION = "0.2.3";
 const YP_LIB_TTL = 600000;    // reuse a fetched library for 10 minutes
 const YP_START_WAIT = 20000;  // how long "Starting…" stays up if the player never answers
 const YP_LIB = new Map();     // library per player, shared by every card on the page
@@ -324,11 +324,11 @@ class YotoPlayerCard extends HTMLElement {
       .hist{align-self:flex-start;border:0;background:none;color:var(--yp-muted);margin:-4px -6px 0 0}.hist svg{width:18px;height:18px}.hist.on{color:var(--primary-color)}
       .bar{height:4px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 10%,transparent)}
       .bar i{display:block;height:100%;border-radius:2px;background:var(--primary-color);transform-origin:0 50%;transform:scaleX(0)}
-      .today{font-size:12px;color:var(--yp-muted)}
+      .today{margin-top:4px;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--primary-text-color) 8%,transparent);font-size:12px;color:var(--yp-muted)}
       .sum{display:flex;gap:12px}.sum b{flex:1;font-weight:400}
       .sum span::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;vertical-align:middle;background:var(--c)}
       .playing{--c:var(--primary-color)}.paused{--c:color-mix(in srgb,var(--warning-color,#ffa600) 75%,transparent)}
-      .day{position:relative;height:6px;margin:6px 0 4px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 10%,transparent)}
+      .day{position:relative;height:6px;margin:8px 0 5px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 10%,transparent)}
       .day i{position:absolute;top:0;bottom:0;min-width:1px;background:var(--c)}
       .hrs{position:relative;height:14px;font-size:10px;line-height:14px;font-variant-numeric:tabular-nums}
       .hrs span{position:absolute;transform:translateX(-50%)}.hrs span:first-child{transform:none}.hrs span:last-child{left:auto;right:0;transform:none}
@@ -340,7 +340,7 @@ class YotoPlayerCard extends HTMLElement {
       .slim .player{align-items:center}.slim .top{display:contents}.slim .top .cover{display:none}
       .slim .text{flex:1 1 0}.slim .ctl{order:1}
       .slim .hist{order:2;align-self:center;margin:0 -2px 0 -4px}
-      .slim .today{order:3;flex:1 0 100%;box-sizing:border-box;padding-right:4px}
+      .slim .today{order:3;flex:0 0 calc(100% - 4px);margin:8px 0 4px}
       .choose.short span{display:none}.choose.short{padding:0;width:44px}
       .sleep{min-width:92px;font-size:13px}.sleep span{font-variant-numeric:tabular-nums}
       .sleep.run{color:var(--warning-color,#ffa600);border-color:var(--warning-color,#ffa600);background:color-mix(in srgb,var(--warning-color,#ffa600) 12%,transparent)}
