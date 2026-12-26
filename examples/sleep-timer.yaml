@@ -1,0 +1,94 @@
+# Sleep timer for one Yoto: the card starts and cancels the timer, Home Assistant does the rest.
+# Use it as a package, or copy each block into the matching part of your configuration.
+# For another player, add its timer and a copy of both automations. The script is shared.
+
+timer:
+  kids_yoto_sleep:
+    name: Kids Yoto sleep timer
+    restore: true
+
+script:
+  media_fade_stop:
+    alias: Fade out and stop media
+    mode: parallel
+    fields:
+      player:
+        description: Media player to fade out and stop
+        selector:
+          entity:
+            domain: media_player
+      seconds:
+        description: How long the fade takes
+        default: 60
+        selector:
+          number:
+            min: 5
+            max: 300
+            unit_of_measurement: s
+    sequence:
+      - variables:
+          start: "{{ state_attr(player, 'volume_level') | float(0.2) }}"
+          steps: 12
+          pause: "{{ ((seconds | default(60) | int) / 12) | round(1) }}"
+      - repeat:
+          count: "{{ steps }}"
+          sequence:
+            - condition: template
+              value_template: "{{ is_state(player, 'playing') }}"
+            - action: media_player.volume_set
+              target:
+                entity_id: "{{ player }}"
+              data:
+                volume_level: "{{ (start * (1 - repeat.index / steps)) | round(3) }}"
+            - delay:
+                seconds: "{{ pause }}"
+      - action: media_player.media_stop
+        target:
+          entity_id: "{{ player }}"
+        continue_on_error: true
+      - delay:
+          seconds: 2
+      # put the volume back for next time
+      - action: media_player.volume_set
+        target:
+          entity_id: "{{ player }}"
+        data:
+          volume_level: "{{ start }}"
+        continue_on_error: true
+
+automation:
+  - alias: Kids Yoto sleep timer finished
+    id: kids_yoto_sleep_finished
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.kids_yoto_sleep
+    conditions:
+      - condition: state
+        entity_id: media_player.kids_yoto
+        state: playing
+    actions:
+      - action: script.media_fade_stop
+        data:
+          player: media_player.kids_yoto
+          seconds: 60
+
+  # stopped by hand, or the card ran out: drop the timer
+  - alias: Kids Yoto sleep timer cancel when stopped
+    id: kids_yoto_sleep_cancel
+    triggers:
+      - trigger: state
+        entity_id: media_player.kids_yoto
+        from: playing
+        to: [idle, "off", standby]
+        for:
+          seconds: 30
+    conditions:
+      - condition: state
+        entity_id: timer.kids_yoto_sleep
+        state: active
+    actions:
+      - action: timer.cancel
+        target:
+          entity_id: timer.kids_yoto_sleep

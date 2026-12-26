@@ -1,0 +1,10 @@
+# Changelog
+
+## v0.2.0
+
+First release.
+
+- What's playing: cover, card, chapter and progress, with play/pause and stop.
+- Card library with search and chapters.
+- Today's listening, from midnight to now.
+- Sleep timer that works with a Home Assistant `timer`.
