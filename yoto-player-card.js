@@ -5,7 +5,7 @@
  * <yoto-library-panel>  the card library (cover grid, search, chapters); the player opens it
  *                       in place, or a host card can show it somewhere else (see README, "Embedding")
  */
-const YP_VERSION = "0.2.3";
+const YP_VERSION = "0.2.4";
 const YP_LIB_TTL = 600000;    // reuse a fetched library for 10 minutes
 const YP_START_WAIT = 20000;  // how long "Starting…" stays up if the player never answers
 const YP_LIB = new Map();     // library per player, shared by every card on the page
@@ -324,7 +324,7 @@ class YotoPlayerCard extends HTMLElement {
       .hist{align-self:flex-start;border:0;background:none;color:var(--yp-muted);margin:-4px -6px 0 0}.hist svg{width:18px;height:18px}.hist.on{color:var(--primary-color)}
       .bar{height:4px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 10%,transparent)}
       .bar i{display:block;height:100%;border-radius:2px;background:var(--primary-color);transform-origin:0 50%;transform:scaleX(0)}
-      .today{margin-top:4px;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--primary-text-color) 8%,transparent);font-size:12px;color:var(--yp-muted)}
+      .today{margin:12px -12px -12px;padding:12px;border-top:1px solid var(--yp-line);font-size:12px;color:var(--yp-muted)}
       .sum{display:flex;gap:12px}.sum b{flex:1;font-weight:400}
       .sum span::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;vertical-align:middle;background:var(--c)}
       .playing{--c:var(--primary-color)}.paused{--c:color-mix(in srgb,var(--warning-color,#ffa600) 75%,transparent)}
@@ -336,11 +336,11 @@ class YotoPlayerCard extends HTMLElement {
       .ctl .btn{width:44px}.ctl .wide{width:auto}
       /* nothing on: one row, name, button, history. The history button sits where it does in the full player */
       ha-card.slim:not(.browsing){padding:8px 8px 8px 12px}
-      .slim .player{display:flex;flex-wrap:wrap;gap:8px}
-      .slim .player{align-items:center}.slim .top{display:contents}.slim .top .cover{display:none}
+      .slim .player{display:flex;align-items:center;gap:8px}.slim .top{display:contents}.slim .top .cover{display:none}
       .slim .text{flex:1 1 0}.slim .ctl{order:1}
       .slim .hist{order:2;align-self:center;margin:0 -2px 0 -4px}
-      .slim .today{order:3;flex:0 0 calc(100% - 4px);margin:8px 0 4px}
+      .slim .today{margin:8px -8px -8px -12px}
+      .browsing .today{display:none}
       .choose.short span{display:none}.choose.short{padding:0;width:44px}
       .sleep{min-width:92px;font-size:13px}.sleep span{font-variant-numeric:tabular-nums}
       .sleep.run{color:var(--warning-color,#ffa600);border-color:var(--warning-color,#ffa600);background:color-mix(in srgb,var(--warning-color,#ffa600) 12%,transparent)}
@@ -364,8 +364,8 @@ class YotoPlayerCard extends HTMLElement {
           <button class="btn wide choose">${YP_IC.library}<span>Choose a card</span></button>
           <button class="btn wide sleep" aria-label="Sleep timer">${YP_IC.timer}<span></span></button>
         </div>
-        <div class="today" hidden></div>
       </div>
+      <div class="today" hidden></div>
     </ha-card>`;
     const $ = (s) => this.shadowRoot.querySelector(s);
     this._el = { card: $("ha-card"), player: $(".player"), cover: $(".cover"), text: $(".text"), name: $(".text b"), l1: $(".l1"), l2: $(".l2"), pz: $(".l2 em"), l2t: $(".l2 span span"),

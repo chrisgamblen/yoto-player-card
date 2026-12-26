@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.4
+
+- The line above Today runs the full width of the card.
+
 ## v0.2.3
 
 - More room around Today, with a faint line above it.
