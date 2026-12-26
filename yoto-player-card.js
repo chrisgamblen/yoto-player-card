@@ -5,7 +5,7 @@
  * <yoto-library-panel>  the card library (cover grid, search, chapters); the player opens it
  *                       in place, or a host card can show it somewhere else (see README, "Embedding")
  */
-const YP_VERSION = "0.2.4";
+const YP_VERSION = "0.3.0";
 const YP_LIB_TTL = 600000;    // reuse a fetched library for 10 minutes
 const YP_START_WAIT = 20000;  // how long "Starting…" stays up if the player never answers
 const YP_LIB = new Map();     // library per player, shared by every card on the page
@@ -60,7 +60,7 @@ const YP_BASE_CSS = `
   .btn{display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;height:40px;min-width:40px;padding:0;flex:none;border-radius:10px;border:1px solid var(--yp-line);background:var(--yp-fill)}
   .btn svg{width:17px;height:17px;flex:none}
   .btn.wide{padding:0 14px}
-  .btn.on{color:var(--primary-color);border-color:var(--primary-color)}
+  .btn.on{color:var(--primary-color);border-color:color-mix(in srgb,var(--primary-color) 55%,transparent);background:color-mix(in srgb,var(--primary-color) 12%,transparent)}
   .cover{aspect-ratio:54/85.6; /* a Yoto card, in mm */
     overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 6%,transparent);color:var(--yp-muted)}
   .cover img{display:block;width:100%;height:100%;object-fit:cover}
@@ -88,7 +88,7 @@ class YotoLibraryPanel extends HTMLElement {
       .tile .cover{box-sizing:border-box;width:100%;border-radius:8px;border:1px solid var(--yp-line)}
       .tile span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:6px;font-size:12px;line-height:1.3}
       .tile small{display:block;font-size:11px;color:var(--yp-muted)}
-      .tile.cur .cover{border:2px solid var(--primary-color)}.tile.cur span{color:var(--primary-color)}
+      .tile.cur .cover{border:2px solid color-mix(in srgb,var(--primary-color) 55%,transparent)}.tile.cur span{color:var(--primary-color)}
       .hero{display:flex;align-items:center;gap:14px;margin-bottom:12px}
       .hero .cover{width:96px;flex:none;border-radius:8px}
       .hero div:last-child{min-width:0}
@@ -309,22 +309,22 @@ class YotoPlayerCard extends HTMLElement {
 
   _build() {
     this.attachShadow({ mode: "open" }).innerHTML = `<style>${YP_BASE_CSS}
-      ha-card{display:block;box-sizing:border-box;padding:12px;overflow:hidden}
+      ha-card{display:block;box-sizing:border-box;padding:12px 14px;overflow:hidden}
       :host([embedded]) ha-card{border:1px solid var(--yp-line);border-radius:12px;box-shadow:none;background:color-mix(in srgb,var(--primary-text-color) 4%,transparent)}
       .player{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
       .top{display:flex;align-items:center;gap:12px;min-height:76px}
       .top .cover{width:48px;flex:none;border-radius:6px}.top .cover.odd{width:60px;aspect-ratio:1}
       .text{flex:1;min-width:0}
-      .text b{display:block;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .l1{font-size:13px}
-      .l2{font-size:12px;color:var(--yp-muted)}.l2 em{font-style:normal;color:var(--warning-color,#ffa600)}
+      .text b{display:block;font-size:var(--card-primary-font-size,14px);line-height:var(--card-primary-line-height,20px);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .l1{font-size:var(--card-primary-font-size,14px);line-height:var(--card-primary-line-height,20px)}
+      .l2{font-size:var(--card-secondary-font-size,12px);line-height:var(--card-secondary-line-height,18px);color:var(--yp-muted)}.l2 em{font-style:normal;color:var(--warning-color,#ffa600)}
       .mq{min-width:0;overflow:hidden;white-space:nowrap}.mq>span{display:inline-block}
-      .mq.scroll>span{animation:yp-mq var(--t) ease-in-out infinite}
+      .mq.scroll{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}.mq.scroll>span{animation:yp-mq var(--t) ease-in-out infinite}
       @keyframes yp-mq{0%,20%{transform:none}50%,70%{transform:translateX(var(--d))}100%{transform:none}}
-      .hist{align-self:flex-start;border:0;background:none;color:var(--yp-muted);margin:-4px -6px 0 0}.hist svg{width:18px;height:18px}.hist.on{color:var(--primary-color)}
-      .bar{height:4px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 10%,transparent)}
+      .hist{align-self:flex-start;border:0;background:none;color:var(--yp-muted);margin:-4px -6px 0 0}.hist svg{width:18px;height:18px}.hist.on{color:var(--primary-color);background:none}
+      .bar{height:3px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 10%,transparent)}
       .bar i{display:block;height:100%;border-radius:2px;background:var(--primary-color);transform-origin:0 50%;transform:scaleX(0)}
-      .today{margin:12px -12px -12px;padding:12px;border-top:1px solid var(--yp-line);font-size:12px;color:var(--yp-muted)}
+      .today{margin:12px -14px -12px;padding:10px 14px 12px;border-top:1px solid var(--yp-line);font-size:12px;color:var(--yp-muted)}
       .sum{display:flex;gap:12px}.sum b{flex:1;font-weight:400}
       .sum span::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;vertical-align:middle;background:var(--c)}
       .playing{--c:var(--primary-color)}.paused{--c:color-mix(in srgb,var(--warning-color,#ffa600) 75%,transparent)}
@@ -335,15 +335,15 @@ class YotoPlayerCard extends HTMLElement {
       .ctl{display:flex;gap:8px}.gap{flex:1}
       .ctl .btn{width:44px}.ctl .wide{width:auto}
       /* nothing on: one row, name, button, history. The history button sits where it does in the full player */
-      ha-card.slim:not(.browsing){padding:8px 8px 8px 12px}
+      ha-card.slim:not(.browsing){padding:8px 8px 8px 14px}
       .slim .player{display:flex;align-items:center;gap:8px}.slim .top{display:contents}.slim .top .cover{display:none}
       .slim .text{flex:1 1 0}.slim .ctl{order:1}
-      .slim .hist{order:2;align-self:center;margin:0 -2px 0 -4px}
-      .slim .today{margin:8px -8px -8px -12px}
+      .slim .hist{order:2;align-self:center;margin:0 0 0 -4px}
+      .slim .today{margin:8px -8px -8px -14px}
       .browsing .today{display:none}
       .choose.short span{display:none}.choose.short{padding:0;width:44px}
-      .sleep{min-width:92px;font-size:13px}.sleep span{font-variant-numeric:tabular-nums}
-      .sleep.run{color:var(--warning-color,#ffa600);border-color:var(--warning-color,#ffa600);background:color-mix(in srgb,var(--warning-color,#ffa600) 12%,transparent)}
+      .sleep{min-width:92px}.sleep span{font-variant-numeric:tabular-nums}
+      .sleep.run{color:var(--warning-color,#ffa600);border-color:color-mix(in srgb,var(--warning-color,#ffa600) 55%,transparent);background:color-mix(in srgb,var(--warning-color,#ffa600) 12%,transparent)}
       .hand{transform-origin:8px 9px;transform-box:view-box}.sleep.run .hand{animation:yp-hand 12s steps(12) infinite}
       @keyframes yp-hand{to{transform:rotate(360deg)}}
       @media (prefers-reduced-motion:reduce){.mq.scroll>span,.sleep.run .hand{animation:none}.mq>span{display:block;overflow:hidden;text-overflow:ellipsis}}

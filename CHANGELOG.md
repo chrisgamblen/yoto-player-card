@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0
+
+- Active buttons have a soft outline and a light tint.
+- Text follows Mushroom's font sizes when your theme sets them.
+- Slimmer progress bar, a little more side padding, and long titles fade at the edge.
+
 ## v0.2.4
 
 - The line above Today runs the full width of the card.

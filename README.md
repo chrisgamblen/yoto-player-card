@@ -8,7 +8,7 @@ A Home Assistant card for a Yoto player, using the built-in [Yoto integration](h
 - **Today:** the history button opens a slim bar of playing and paused time from midnight to now.
 - **Idle:** a slim row with a "Choose a card" button. It grows into the player when something starts.
 
-It uses your Home Assistant theme's colours.
+It uses your Home Assistant theme's colours, and Mushroom's font sizes when your theme sets them.
 
 ![The player, its library and a card's chapters](preview.png)
 
