@@ -5,7 +5,7 @@
  * <yoto-library-panel>  the card library (cover grid, search, chapters); the player opens it
  *                       in place, or a host card can show it somewhere else (see README, "Embedding")
  */
-const YP_VERSION = "0.2.1";
+const YP_VERSION = "0.2.2";
 const YP_LIB_TTL = 600000;    // reuse a fetched library for 10 minutes
 const YP_START_WAIT = 20000;  // how long "Starting…" stays up if the player never answers
 const YP_LIB = new Map();     // library per player, shared by every card on the page
@@ -321,7 +321,7 @@ class YotoPlayerCard extends HTMLElement {
       .mq{min-width:0;overflow:hidden;white-space:nowrap}.mq>span{display:inline-block}
       .mq.scroll>span{animation:yp-mq var(--t) ease-in-out infinite}
       @keyframes yp-mq{0%,20%{transform:none}50%,70%{transform:translateX(var(--d))}100%{transform:none}}
-      .hist{align-self:flex-start;border:0;background:none;color:var(--yp-muted);margin:-6px -6px 0 0}.hist svg{width:18px;height:18px}.hist.on{color:var(--primary-color)}
+      .hist{align-self:flex-start;border:0;background:none;color:var(--yp-muted);margin:-4px -6px 0 0}.hist svg{width:18px;height:18px}.hist.on{color:var(--primary-color)}
       .bar{height:4px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 10%,transparent)}
       .bar i{display:block;height:100%;border-radius:2px;background:var(--primary-color);transform-origin:0 50%;transform:scaleX(0)}
       .today{font-size:12px;color:var(--yp-muted)}
@@ -334,12 +334,13 @@ class YotoPlayerCard extends HTMLElement {
       .hrs span{position:absolute;transform:translateX(-50%)}.hrs span:first-child{transform:none}.hrs span:last-child{left:auto;right:0;transform:none}
       .ctl{display:flex;gap:8px}.gap{flex:1}
       .ctl .btn{width:44px}.ctl .wide{width:auto}
-      /* nothing on: one row, name on the left and the button on the right */
+      /* nothing on: one row, name, button, history. The history button sits where it does in the full player */
       ha-card.slim:not(.browsing){padding:8px 8px 8px 12px}
       .slim .player{display:flex;flex-wrap:wrap;gap:8px}
-      .slim .top{flex:1 1 0;min-width:0;min-height:0;gap:4px}.slim .top .cover{display:none}
-      .slim .hist{align-self:center;margin:0}
-      .slim .today{flex:1 0 100%;box-sizing:border-box;padding-right:4px}
+      .slim .player{align-items:center}.slim .top{display:contents}.slim .top .cover{display:none}
+      .slim .text{flex:1 1 0}.slim .ctl{order:1}
+      .slim .hist{order:2;align-self:center;margin:0 -2px 0 -4px}
+      .slim .today{order:3;flex:1 0 100%;box-sizing:border-box;padding-right:4px}
       .choose.short span{display:none}.choose.short{padding:0;width:44px}
       .sleep{min-width:92px;font-size:13px}.sleep span{font-variant-numeric:tabular-nums}
       .sleep.run{color:var(--warning-color,#ffa600);border-color:var(--warning-color,#ffa600);background:color-mix(in srgb,var(--warning-color,#ffa600) 12%,transparent)}

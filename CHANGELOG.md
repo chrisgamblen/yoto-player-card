@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.2
+
+- The history button stays in the same place when the card is idle.
+
 ## v0.2.1
 
 - Idle is now a single slim row that grows into the player when something starts.
