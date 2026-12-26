@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.1
+
+- The stopwatch hand ticks exactly as the countdown's seconds change.
+- Opening and closing Today or the library changes the size of the card smoothly.
+
 ## v0.4.0
 
 - New sleep timer button. Tap through 10, 20 and 30 mins, and the timer starts once the line along the bottom fills.

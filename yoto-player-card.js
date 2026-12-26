@@ -5,7 +5,7 @@
  * <yoto-library-panel>  the card library (cover grid, search, chapters); the player opens it
  *                       in place, or a host card can show it somewhere else (see README, "Embedding")
  */
-const YP_VERSION = "0.4.0";
+const YP_VERSION = "0.4.1";
 const YP_LIB_TTL = 600000;    // reuse a fetched library for 10 minutes
 const YP_START_WAIT = 20000;  // how long "Starting…" stays up if the player never answers
 const YP_PICK_WAIT = 2500; // how long a sleep timer choice shows before it counts
@@ -302,7 +302,7 @@ class YotoPlayerCard extends HTMLElement {
     window.removeEventListener("yoto-pending", this._onPending);
     document.removeEventListener("visibilitychange", this._onVisible);
     this._ro.disconnect();
-    clearInterval(this._timer); this._timer = null;
+    clearTimeout(this._timer);
     clearTimeout(this._giveUp);
     clearInterval(this._dayTimer);
     this._hist = null; // changes are missed while off the page
@@ -347,11 +347,10 @@ class YotoPlayerCard extends HTMLElement {
       .choose.short span{display:none}.slim .player .choose.short{padding:0;width:34px}
       .ctl .sleep{position:relative;overflow:hidden;min-width:116px}.sleep span{font-variant-numeric:tabular-nums}
       .sleep.run{color:var(--warning-color,#ffa600);border-color:color-mix(in srgb,var(--warning-color,#ffa600) 55%,transparent);background:color-mix(in srgb,var(--warning-color,#ffa600) 12%,transparent)}
-      .hand{transform-origin:8px 9px;transform-box:view-box}.sleep.run .hand{animation:yp-hand 12s steps(12) infinite}
+      .hand{transform-origin:8px 9px;transform-box:view-box}
       /* fills while a choice waits to start, drains while "Cancel?" is on offer */
       .wait{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--warning-color,#ffa600);transform-origin:0 50%;transform:scaleX(0)}
-      @keyframes yp-hand{to{transform:rotate(360deg)}}
-      @media (prefers-reduced-motion:reduce){.mq.scroll>span,.sleep.run .hand{animation:none}.mq>span{display:block;overflow:hidden;text-overflow:ellipsis}}
+      @media (prefers-reduced-motion:reduce){.mq.scroll>span{animation:none}.mq>span{display:block;overflow:hidden;text-overflow:ellipsis}}
     </style>
     <ha-card>
       <div class="player">
@@ -374,14 +373,14 @@ class YotoPlayerCard extends HTMLElement {
     </ha-card>`;
     const $ = (s) => this.shadowRoot.querySelector(s);
     this._el = { card: $("ha-card"), player: $(".player"), cover: $(".cover"), text: $(".text"), name: $(".text b"), l1: $(".l1"), l2: $(".l2"), pz: $(".l2 em"), l2t: $(".l2 span span"),
-      hist: $(".hist"), today: $(".today"), bar: $(".bar"), fill: $(".bar i"), pp: $(".pp"), stop: $(".stop"), gap: $(".gap"), lib: $(".lib"), choose: $(".choose"), sleep: $(".sleep"), sleepText: $(".sleep span"), wait: $(".wait") };
+      hist: $(".hist"), today: $(".today"), bar: $(".bar"), fill: $(".bar i"), pp: $(".pp"), stop: $(".stop"), gap: $(".gap"), lib: $(".lib"), choose: $(".choose"), sleep: $(".sleep"), sleepText: $(".sleep span"), wait: $(".wait"), hand: $(".hand") };
     const E = this._el, call = (service) => this._hass.callService("media_player", service, { entity_id: this._cfg.entity });
     E.pp.addEventListener("click", () => call(this._state()?.state === "playing" ? "media_pause" : "media_play"));
     E.stop.addEventListener("click", () => call("media_stop"));
     E.lib.addEventListener("click", () => this._openLibrary());
     E.choose.addEventListener("click", () => this._openLibrary());
     E.sleep.addEventListener("click", () => this._tapSleep());
-    E.hist.addEventListener("click", () => this._toggleToday(E.today.hidden));
+    E.hist.addEventListener("click", () => this._resize(() => this._toggleToday(E.today.hidden)));
   }
 
   _state() { return this._hass?.states[this._cfg.entity]; }
@@ -439,6 +438,7 @@ class YotoPlayerCard extends HTMLElement {
 
     const run = !!tm && /^(active|paused)$/.test(tm.state);
     this._end = tm?.state === "active" ? Date.parse(tm.attributes.finishes_at) : null;
+    this._full = this._end ? this._secs(tm.attributes.duration) : 0;
     // nothing to fade out while idle, so the timer only shows then if it's still running
     E.sleep.hidden = !tm || tm.state === "unavailable" || !(loaded || run);
     E.sleep.classList.toggle("run", run);
@@ -450,14 +450,26 @@ class YotoPlayerCard extends HTMLElement {
     this._sleepRun = run;
     this._idleText = run ? this._hms(tm.attributes.remaining) : "Set timer";
 
-    clearInterval(this._timer); this._timer = null;
     this._tick();
     this._marquees();
     // grow into the player, and back, instead of jumping
-    if (h && !this._panel && !matchMedia("(prefers-reduced-motion:reduce)").matches) E.card.animate([{ height: `${h}px` }, { height: `${E.card.offsetHeight}px` }], { duration: 220, easing: "ease-out" });
+    if (h && !this._panel) this._growFrom(h);
   }
 
-  _hms(s) { return ypClock(String(s || "0:00:00").split(":").reduce((x, y) => x * 60 + Math.floor(+y), 0)); }
+  _growFrom(h) {
+    const c = this._el.card;
+    this._grow?.cancel();
+    const to = this._growTo = c.offsetHeight;
+    if (h !== to && !matchMedia("(prefers-reduced-motion:reduce)").matches) this._grow = c.animate([{ height: `${h}px` }, { height: `${to}px` }], { duration: 220, easing: "ease-out" });
+  }
+  _resize(change) {
+    const h = this._el.card.offsetHeight;
+    change();
+    this._growFrom(h);
+  }
+
+  _secs(s) { return String(s || "0:00:00").split(":").reduce((x, y) => x * 60 + Math.floor(+y), 0); }
+  _hms(s) { return ypClock(this._secs(s)); }
 
   _now(p) { return Math.min(p.dur, Math.max(0, p.pos + (p.playing && isFinite(p.upd) ? (Date.now() - p.upd) / 1000 : 0))); }
 
@@ -475,13 +487,17 @@ class YotoPlayerCard extends HTMLElement {
   // the sleep timer's countdown
   _tick() {
     if (!this._cfg || !this.shadowRoot) return;
+    clearTimeout(this._timer);
+    const ms = this._end ? Math.max(0, this._end - Date.now()) : 0, whole = Math.ceil(ms / 1000);
+    // a clock slightly behind Home Assistant's must not start at 10:01
+    const left = this._full ? Math.min(whole, this._full) : whole;
     const k = this._pick;
     const pick = k && (k.min ? `${k.min} min${k.min === 1 ? "" : "s"}` : "Cancel?"), label = `Sleep timer, ${pick || (this._sleepRun ? "running" : "off")}`;
     if (this._el.sleep.getAttribute("aria-label") !== label) this._el.sleep.setAttribute("aria-label", label);
-    ypText(this._el.sleepText, pick || (this._end ? ypClock(Math.max(0, Math.round((this._end - Date.now()) / 1000))) : this._idleText || ""));
-    const run = !document.hidden && this.isConnected && !!this._end;
-    if (run && !this._timer) this._timer = setInterval(() => this._tick(), 1000);
-    if (!run && this._timer) { clearInterval(this._timer); this._timer = null; }
+    ypText(this._el.sleepText, pick || (this._end ? ypClock(left) : this._idleText || ""));
+    // the hand steps with the digits, and each tick lands where the second changes
+    this._el.hand.style.transform = this._end && !matchMedia("(prefers-reduced-motion:reduce)").matches ? `rotate(${-(left % 12) * 30}deg)` : "";
+    if (ms && !document.hidden && this.isConnected) this._timer = setTimeout(() => this._tick(), ms - (whole - 1) * 1000);
   }
 
   // lines too long for the card drift to their end and back
@@ -587,16 +603,29 @@ class YotoPlayerCard extends HTMLElement {
     p.entity = this._cfg.entity; p.hass = this._hass;
     p.addEventListener("yoto-library-close", (e) => { e.stopPropagation(); this._closeLibrary(); });
     this._panel = p;
+    // never smaller than the player, so the card doesn't shrink while the library loads
+    p.style.minHeight = `${this._el.player.offsetHeight}px`;
+    let h = this._el.card.offsetHeight;
     this._el.player.hidden = true;
     this._el.card.classList.add("browsing");
     this._el.card.append(p);
+    // the library arrives after the panel does, and searching changes its size
+    this._panelRo = new ResizeObserver(() => {
+      if (this._grow?.playState === "running") h = this._el.card.offsetHeight;
+      this._growFrom(h);
+      h = this._growTo;
+    });
+    this._panelRo.observe(p);
   }
   _closeLibrary() {
     if (!this._panel) return;
-    this._panel.remove(); this._panel = null;
-    this._el.card.classList.remove("browsing");
-    this._el.player.hidden = false;
-    this._update(true);
+    this._panelRo.disconnect();
+    this._resize(() => {
+      this._panel.remove(); this._panel = null;
+      this._el.card.classList.remove("browsing");
+      this._el.player.hidden = false;
+      this._update(true);
+    });
   }
 }
 
