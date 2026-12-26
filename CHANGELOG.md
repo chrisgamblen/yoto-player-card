@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.0
+
+- New sleep timer button. Tap through 10, 20 and 30 mins, and the timer starts once the line along the bottom fills.
+- Tapping a running timer shows "Cancel?". Tap again to cancel, or do nothing to keep the countdown.
+- A time you've picked still starts if you close the card before the line fills.
+
 ## v0.3.1
 
 - The idle row is more compact: 34px buttons and smaller side padding, to sit level with other one-row cards.

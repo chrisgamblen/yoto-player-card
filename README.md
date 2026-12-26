@@ -40,7 +40,9 @@ entity: media_player.kids_yoto
 | `entity` | required | The Yoto's `media_player`. |
 | `name` | the entity's name | The first line. |
 | `sleep_timer` | found by name | A `timer` helper. For `media_player.kids_yoto` the card looks for `timer.kids_yoto_sleep`; for `media_player.sam_s_yoto` also `timer.sam_yoto_sleep`. `false` hides the button. |
-| `sleep_minutes` | `[10, 20, 30]` | The steps each tap moves through before turning the timer off. |
+| `sleep_minutes` | `[10, 20, 30]` | The lengths each tap moves through, in minutes. |
+
+Tap the button until it shows the length you want, and the timer starts when the line along the bottom fills. Tap a running timer and then "Cancel?" to stop it, or do nothing to keep it.
 
 The card only starts and cancels the timer. Fading out and stopping when it finishes is up to a Home Assistant automation, so it works with every dashboard closed. [`examples/sleep-timer.yaml`](examples/sleep-timer.yaml) has the timer, a fade-out script and the automations.
 

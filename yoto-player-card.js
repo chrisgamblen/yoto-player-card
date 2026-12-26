@@ -5,9 +5,10 @@
  * <yoto-library-panel>  the card library (cover grid, search, chapters); the player opens it
  *                       in place, or a host card can show it somewhere else (see README, "Embedding")
  */
-const YP_VERSION = "0.3.1";
+const YP_VERSION = "0.4.0";
 const YP_LIB_TTL = 600000;    // reuse a fetched library for 10 minutes
 const YP_START_WAIT = 20000;  // how long "Starting…" stays up if the player never answers
+const YP_PICK_WAIT = 2500; // how long a sleep timer choice shows before it counts
 const YP_LIB = new Map();     // library per player, shared by every card on the page
 const YP_PENDING = new Map(); // player -> the card just chosen, until the player reports it
 
@@ -289,7 +290,7 @@ class YotoPlayerCard extends HTMLElement {
 
   connectedCallback() {
     this._onPending = (e) => { if (e.detail.entity === this._cfg?.entity) this._update(true); };
-    this._onVisible = () => this._tick();
+    this._onVisible = () => { if (document.hidden) this._leaveSleep(); this._tick(); };
     window.addEventListener("yoto-pending", this._onPending);
     document.addEventListener("visibilitychange", this._onVisible);
     this._ro = new ResizeObserver(() => this._marquees());
@@ -305,6 +306,7 @@ class YotoPlayerCard extends HTMLElement {
     clearTimeout(this._giveUp);
     clearInterval(this._dayTimer);
     this._hist = null; // changes are missed while off the page
+    setTimeout(() => { if (!this.isConnected) this._leaveSleep(); }); // a host may only be moving the card
   }
 
   _build() {
@@ -333,7 +335,7 @@ class YotoPlayerCard extends HTMLElement {
       .hrs{position:relative;height:14px;font-size:10px;line-height:14px;font-variant-numeric:tabular-nums}
       .hrs span{position:absolute;transform:translateX(-50%)}.hrs span:first-child{transform:none}.hrs span:last-child{left:auto;right:0;transform:none}
       .ctl{display:flex;gap:8px}.gap{flex:1}
-      .ctl .btn{width:44px}.ctl .wide{width:auto}
+      .ctl .btn{flex:0 1 44px;min-width:34px}.ctl .wide{flex:none}
       /* nothing on: one row, name, button, history. The history button sits where it does in the full player */
       ha-card.slim:not(.browsing){padding:8px 10px}
       .slim .player .btn{height:34px;min-width:34px;font-size:12px}.slim .player .btn svg{width:15px;height:15px}.slim .player .wide{padding:0 12px}
@@ -343,9 +345,11 @@ class YotoPlayerCard extends HTMLElement {
       .slim .today{margin:8px -10px -8px;padding-left:10px;padding-right:10px}
       .browsing .today{display:none}
       .choose.short span{display:none}.slim .player .choose.short{padding:0;width:34px}
-      .sleep{min-width:92px}.sleep span{font-variant-numeric:tabular-nums}
+      .ctl .sleep{position:relative;overflow:hidden;min-width:116px}.sleep span{font-variant-numeric:tabular-nums}
       .sleep.run{color:var(--warning-color,#ffa600);border-color:color-mix(in srgb,var(--warning-color,#ffa600) 55%,transparent);background:color-mix(in srgb,var(--warning-color,#ffa600) 12%,transparent)}
       .hand{transform-origin:8px 9px;transform-box:view-box}.sleep.run .hand{animation:yp-hand 12s steps(12) infinite}
+      /* fills while a choice waits to start, drains while "Cancel?" is on offer */
+      .wait{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--warning-color,#ffa600);transform-origin:0 50%;transform:scaleX(0)}
       @keyframes yp-hand{to{transform:rotate(360deg)}}
       @media (prefers-reduced-motion:reduce){.mq.scroll>span,.sleep.run .hand{animation:none}.mq>span{display:block;overflow:hidden;text-overflow:ellipsis}}
     </style>
@@ -363,20 +367,20 @@ class YotoPlayerCard extends HTMLElement {
           <span class="gap"></span>
           <button class="btn lib" aria-label="Library">${YP_IC.library}</button>
           <button class="btn wide choose">${YP_IC.library}<span>Choose a card</span></button>
-          <button class="btn wide sleep" aria-label="Sleep timer">${YP_IC.timer}<span></span></button>
+          <button class="btn wide sleep" aria-label="Sleep timer">${YP_IC.timer}<span></span><i class="wait"></i></button>
         </div>
       </div>
       <div class="today" hidden></div>
     </ha-card>`;
     const $ = (s) => this.shadowRoot.querySelector(s);
     this._el = { card: $("ha-card"), player: $(".player"), cover: $(".cover"), text: $(".text"), name: $(".text b"), l1: $(".l1"), l2: $(".l2"), pz: $(".l2 em"), l2t: $(".l2 span span"),
-      hist: $(".hist"), today: $(".today"), bar: $(".bar"), fill: $(".bar i"), pp: $(".pp"), stop: $(".stop"), gap: $(".gap"), lib: $(".lib"), choose: $(".choose"), sleep: $(".sleep"), sleepText: $(".sleep span") };
+      hist: $(".hist"), today: $(".today"), bar: $(".bar"), fill: $(".bar i"), pp: $(".pp"), stop: $(".stop"), gap: $(".gap"), lib: $(".lib"), choose: $(".choose"), sleep: $(".sleep"), sleepText: $(".sleep span"), wait: $(".wait") };
     const E = this._el, call = (service) => this._hass.callService("media_player", service, { entity_id: this._cfg.entity });
     E.pp.addEventListener("click", () => call(this._state()?.state === "playing" ? "media_pause" : "media_play"));
     E.stop.addEventListener("click", () => call("media_stop"));
     E.lib.addEventListener("click", () => this._openLibrary());
     E.choose.addEventListener("click", () => this._openLibrary());
-    E.sleep.addEventListener("click", () => this._cycleSleep());
+    E.sleep.addEventListener("click", () => this._tapSleep());
     E.hist.addEventListener("click", () => this._toggleToday(E.today.hidden));
   }
 
@@ -441,7 +445,10 @@ class YotoPlayerCard extends HTMLElement {
     // a timer still running takes the room of the button's words
     E.choose.classList.toggle("short", run);
     E.choose.setAttribute("aria-label", "Choose a card");
-    if (!this._end) ypText(E.sleepText, run ? this._hms(tm.attributes.remaining) : "Timer");
+    // the timer changed, here or elsewhere, or there is nothing left to time
+    if (this._pick && (this._pick.was !== tm?.state || E.sleep.hidden)) this._setPick(null);
+    this._sleepRun = run;
+    this._idleText = run ? this._hms(tm.attributes.remaining) : "Set timer";
 
     clearInterval(this._timer); this._timer = null;
     this._tick();
@@ -468,7 +475,10 @@ class YotoPlayerCard extends HTMLElement {
   // the sleep timer's countdown
   _tick() {
     if (!this._cfg || !this.shadowRoot) return;
-    if (this._end) ypText(this._el.sleepText, ypClock(Math.max(0, Math.round((this._end - Date.now()) / 1000))));
+    const k = this._pick;
+    const pick = k && (k.min ? `${k.min} min${k.min === 1 ? "" : "s"}` : "Cancel?"), label = `Sleep timer, ${pick || (this._sleepRun ? "running" : "off")}`;
+    if (this._el.sleep.getAttribute("aria-label") !== label) this._el.sleep.setAttribute("aria-label", label);
+    ypText(this._el.sleepText, pick || (this._end ? ypClock(Math.max(0, Math.round((this._end - Date.now()) / 1000))) : this._idleText || ""));
     const run = !document.hidden && this.isConnected && !!this._end;
     if (run && !this._timer) this._timer = setInterval(() => this._tick(), 1000);
     if (!run && this._timer) { clearInterval(this._timer); this._timer = null; }
@@ -534,13 +544,39 @@ class YotoPlayerCard extends HTMLElement {
     box.innerHTML = `<div class="sum"><b>Today</b>${total.playing ? `<span class="playing">${ypDur(total.playing)} played</span>` : ready ? "Nothing played yet" : ""}${total.paused >= 60000 ? `<span class="paused">${ypDur(total.paused)} paused</span>` : ""}</div><div class="day">${bars}</div><div class="hrs">${hrs}<span>now</span></div>`;
   }
 
-  _cycleSleep() {
-    const id = this._sleepId(), tm = id && this._hass.states[id]; if (!tm) return;
-    const opts = this._cfg.sleep_minutes || [10, 20, 30];
-    const cur = tm.state === "idle" ? 0 : Math.round(String(tm.attributes.duration || "0").split(":").reduce((x, y) => x * 60 + +y, 0) / 60);
-    const k = opts.indexOf(cur), next = !cur ? opts[0] : k < 0 ? null : opts[k + 1];
-    if (next) this._hass.callService("timer", "start", { entity_id: id, duration: next * 60 });
+  // Each tap picks the next length, and the one still showing when the line fills is started.
+  // With a timer running, a tap offers to cancel: a second tap does, waiting goes back to the countdown.
+  _tapSleep() {
+    const k = this._pick, tm = this._hass.states[this._sleepId()];
+    if (!tm || k?.sent) return;
+    if (tm.state !== "idle") return k ? this._sendSleep() : this._setPick({ was: tm.state });
+    const opts = this._cfg.sleep_minutes || [10, 20, 30], min = opts[k ? opts.indexOf(k.min) + 1 : 0];
+    this._setPick(min ? { was: tm.state, min } : null);
+  }
+  _setPick(k) {
+    const line = this._el.wait;
+    clearTimeout(this._pickTimer);
+    line.getAnimations().forEach((x) => x.cancel());
+    this._pick = k;
+    if (k) {
+      this._pickTimer = setTimeout(() => (k.min ? this._sendSleep() : this._setPick(null)), YP_PICK_WAIT);
+      line.animate([{ transform: `scaleX(${k.min ? 0 : 1})` }, { transform: `scaleX(${k.min ? 1 : 0})` }], { duration: YP_PICK_WAIT, easing: "linear", fill: "forwards" });
+    }
+    this._tick();
+  }
+  _sendSleep() {
+    const k = this._pick, id = this._sleepId();
+    clearTimeout(this._pickTimer);
+    k.sent = true;
+    // the timer's own change clears the choice; if none comes, the button goes back by itself
+    this._pickTimer = setTimeout(() => this._setPick(null), 3000);
+    if (k.min) this._hass.callService("timer", "start", { entity_id: id, duration: k.min * 60 });
     else this._hass.callService("timer", "cancel", { entity_id: id });
+  }
+  // the card is closed or the screen goes off: a length already picked still counts
+  _leaveSleep() {
+    if (!this._pick || this._pick.sent) return;
+    if (this._pick.min) this._sendSleep(); else this._setPick(null);
   }
 
   _openLibrary() {
