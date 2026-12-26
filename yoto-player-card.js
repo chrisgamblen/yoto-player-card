@@ -5,7 +5,7 @@
  * <yoto-library-panel>  the card library (cover grid, search, chapters); the player opens it
  *                       in place, or a host card can show it somewhere else (see README, "Embedding")
  */
-const YP_VERSION = "0.4.1";
+const YP_VERSION = "0.5.0";
 const YP_LIB_TTL = 600000;    // reuse a fetched library for 10 minutes
 const YP_START_WAIT = 20000;  // how long "Starting…" stays up if the player never answers
 const YP_PICK_WAIT = 2500; // how long a sleep timer choice shows before it counts
@@ -58,9 +58,11 @@ const YP_BASE_CSS = `
   button:focus-visible,input:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
   button:disabled{opacity:.4;cursor:default}
   svg{display:block}
-  .btn{display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;height:40px;min-width:40px;padding:0;flex:none;border-radius:10px;border:1px solid var(--yp-line);background:var(--yp-fill)}
-  .btn svg{width:17px;height:17px;flex:none}
-  .btn.wide{padding:0 14px}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;position:relative;box-sizing:border-box;height:34px;min-width:34px;padding:0;flex:none;border-radius:10px;border:1px solid var(--yp-line);background:var(--yp-fill);font-size:12px}
+  /* easier to hit than it looks: 44px tall, and up to the middle of the gap at each side */
+  .btn::after{content:"";position:absolute;inset:-6px -5px}
+  .btn svg{width:15px;height:15px;flex:none}
+  .btn.wide{padding:0 12px}
   .btn.on{color:var(--primary-color);border-color:color-mix(in srgb,var(--primary-color) 55%,transparent);background:color-mix(in srgb,var(--primary-color) 12%,transparent)}
   .cover{aspect-ratio:54/85.6; /* a Yoto card, in mm */
     overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 6%,transparent);color:var(--yp-muted)}
@@ -323,7 +325,7 @@ class YotoPlayerCard extends HTMLElement {
       .mq{min-width:0;overflow:hidden;white-space:nowrap}.mq>span{display:inline-block}
       .mq.scroll{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}.mq.scroll>span{animation:yp-mq var(--t) ease-in-out infinite}
       @keyframes yp-mq{0%,20%{transform:none}50%,70%{transform:translateX(var(--d))}100%{transform:none}}
-      .hist{align-self:flex-start;border:0;background:none;color:var(--yp-muted);margin:-5px -6px 0 0}.hist svg{width:18px;height:18px}.hist.on{color:var(--primary-color);background:none}
+      .player .hist{align-self:flex-start;width:40px;height:40px;border:0;background:none;color:var(--yp-muted);margin:-5px -6px 0 0}.player .hist svg{width:18px;height:18px}.player .hist.on{color:var(--primary-color);background:none}
       .bar{height:3px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 10%,transparent)}
       .bar i{display:block;height:100%;border-radius:2px;background:var(--primary-color);transform-origin:0 50%;transform:scaleX(0)}
       .today{margin:12px -14px -12px;padding:10px 14px 12px;border-top:1px solid var(--yp-line);font-size:12px;color:var(--yp-muted)}
@@ -335,20 +337,19 @@ class YotoPlayerCard extends HTMLElement {
       .hrs{position:relative;height:14px;font-size:10px;line-height:14px;font-variant-numeric:tabular-nums}
       .hrs span{position:absolute;transform:translateX(-50%)}.hrs span:first-child{transform:none}.hrs span:last-child{left:auto;right:0;transform:none}
       .ctl{display:flex;gap:8px}.gap{flex:1}
-      .ctl .btn{flex:0 1 44px;min-width:34px}.ctl .wide{flex:none}
       /* nothing on: one row, name, button, history. The history button sits where it does in the full player */
       ha-card.slim:not(.browsing){padding:8px 10px}
-      .slim .player .btn{height:34px;min-width:34px;font-size:12px}.slim .player .btn svg{width:15px;height:15px}.slim .player .wide{padding:0 12px}
       .slim .player{display:flex;align-items:center;gap:8px}.slim .top{display:contents}.slim .top .cover{display:none}
       .slim .text{flex:1 1 0}.slim .ctl{order:1}
-      .slim .player .hist{order:2;align-self:center;width:40px;height:40px;margin:-1px -2px -1px -4px}.slim .player .hist svg{width:18px;height:18px}
+      .slim .player .hist{order:2;align-self:center;margin:-1px -2px -1px -4px}
       .slim .today{margin:8px -10px -8px;padding-left:10px;padding-right:10px}
       .browsing .today{display:none}
-      .choose.short span{display:none}.slim .player .choose.short{padding:0;width:34px}
-      .ctl .sleep{position:relative;overflow:hidden;min-width:116px}.sleep span{font-variant-numeric:tabular-nums}
+      .choose.short span{display:none}.choose.short{padding:0;width:34px}
+      .ctl .sleep{min-width:102px}.sleep span{font-variant-numeric:tabular-nums}
       .sleep.run{color:var(--warning-color,#ffa600);border-color:color-mix(in srgb,var(--warning-color,#ffa600) 55%,transparent);background:color-mix(in srgb,var(--warning-color,#ffa600) 12%,transparent)}
       .hand{transform-origin:8px 9px;transform-box:view-box}
       /* fills while a choice waits to start, drains while "Cancel?" is on offer */
+      .line{position:absolute;inset:0;overflow:hidden;border-radius:9px}
       .wait{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--warning-color,#ffa600);transform-origin:0 50%;transform:scaleX(0)}
       @media (prefers-reduced-motion:reduce){.mq.scroll>span{animation:none}.mq>span{display:block;overflow:hidden;text-overflow:ellipsis}}
     </style>
@@ -366,7 +367,7 @@ class YotoPlayerCard extends HTMLElement {
           <span class="gap"></span>
           <button class="btn lib" aria-label="Library">${YP_IC.library}</button>
           <button class="btn wide choose">${YP_IC.library}<span>Choose a card</span></button>
-          <button class="btn wide sleep" aria-label="Sleep timer">${YP_IC.timer}<span></span><i class="wait"></i></button>
+          <button class="btn wide sleep" aria-label="Sleep timer">${YP_IC.timer}<span></span><i class="line"><i class="wait"></i></i></button>
         </div>
       </div>
       <div class="today" hidden></div>

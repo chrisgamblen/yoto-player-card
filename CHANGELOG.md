@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.0
+
+- All buttons are 34px, the same as in the idle row, with a larger invisible area around them so they're still easy to tap.
+
 ## v0.4.1
 
 - The stopwatch hand ticks exactly as the countdown's seconds change.
