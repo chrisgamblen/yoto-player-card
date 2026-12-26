@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.1
+
+- The idle row is more compact: 34px buttons and smaller side padding, to sit level with other one-row cards.
+
 ## v0.3.0
 
 - Active buttons have a soft outline and a light tint.
