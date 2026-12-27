@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.1
+
+- Stop also cancels a running sleep timer.
+- The example automation clears the timer when the player stops after being paused, too.
+
 ## v0.6.0
 
 - Active buttons keep the text colour for their icon and words. The tint and outline show that they're on.

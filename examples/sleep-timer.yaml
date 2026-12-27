@@ -80,7 +80,7 @@ automation:
     triggers:
       - trigger: state
         entity_id: media_player.kids_yoto
-        from: playing
+        from: [playing, paused]
         to: [idle, "off", standby]
         for:
           seconds: 30

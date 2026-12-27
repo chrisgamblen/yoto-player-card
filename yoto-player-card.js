@@ -5,7 +5,7 @@
  * <yoto-library-panel>  the card library (cover grid, search, chapters); the player opens it
  *                       in place, or a host card can show it somewhere else (see README, "Embedding")
  */
-const YP_VERSION = "0.6.0";
+const YP_VERSION = "0.6.1";
 const YP_LIB_TTL = 600000;    // reuse a fetched library for 10 minutes
 const YP_START_WAIT = 20000;  // how long "Starting…" stays up if the player never answers
 const YP_GLIDE = { duration: 200, easing: "cubic-bezier(.2,.7,.3,1)" }; // every change of size
@@ -390,9 +390,14 @@ class YotoPlayerCard extends HTMLElement {
       hist: $(".hist"), today: $(".today"), bar: $(".bar"), fill: $(".bar i"), pp: $(".pp"), stop: $(".stop"), gap: $(".gap"), lib: $(".lib"), choose: $(".choose"), sleep: $(".sleep"), sleepText: $(".sleep span"), wait: $(".wait"), hand: $(".hand") };
     const E = this._el;
     // play and pause stay lit until the player reports the change
-    const call = (btn, service, ms) => this._hass.callService("media_player", service, { entity_id: this._cfg.entity }).then(() => this._flash(btn, "lit", ms), () => this._flash(btn, "no", 1600));
+    const call = (btn, service, ms) => this._hass.callService("media_player", service, { entity_id: this._cfg.entity }).then(() => { this._flash(btn, "lit", ms); return true; }, () => this._flash(btn, "no", 1600));
     E.pp.addEventListener("click", () => { const st = this._state(); call(E.pp, st?.state === "playing" ? "media_pause" : "media_play", () => (this._state() === st ? 5000 : 0)); });
-    E.stop.addEventListener("click", () => call(E.stop, "media_stop", 1500));
+    E.stop.addEventListener("click", async () => {
+      // stopping by hand is the end of it, so a sleep timer has nothing left to do
+      this._setPick(null);
+      const id = this._sleepId();
+      if (await call(E.stop, "media_stop", 1500) && id && /^(active|paused)$/.test(this._hass.states[id]?.state)) this._hass.callService("timer", "cancel", { entity_id: id }).catch(() => {});
+    });
     E.lib.addEventListener("click", () => this._openLibrary());
     E.choose.addEventListener("click", () => this._openLibrary());
     E.sleep.addEventListener("click", () => this._tapSleep());
