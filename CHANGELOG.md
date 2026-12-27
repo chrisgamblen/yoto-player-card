@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.6.2
+
+- Slimmer progress bar: 2px instead of 3px, to match the other cards.
+
 ## v0.6.1
 
 - Stop also cancels a running sleep timer.

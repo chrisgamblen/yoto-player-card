@@ -5,7 +5,7 @@
  * <yoto-library-panel>  the card library (cover grid, search, chapters); the player opens it
  *                       in place, or a host card can show it somewhere else (see README, "Embedding")
  */
-const YP_VERSION = "0.6.1";
+const YP_VERSION = "0.6.2";
 const YP_LIB_TTL = 600000;    // reuse a fetched library for 10 minutes
 const YP_START_WAIT = 20000;  // how long "Starting…" stays up if the player never answers
 const YP_GLIDE = { duration: 200, easing: "cubic-bezier(.2,.7,.3,1)" }; // every change of size
@@ -339,8 +339,8 @@ class YotoPlayerCard extends HTMLElement {
       .mq.scroll{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}.mq.scroll>span{animation:yp-mq var(--t) ease-in-out infinite}
       @keyframes yp-mq{0%,20%{transform:none}50%,70%{transform:translateX(var(--d))}100%{transform:none}}
       .player .hist{align-self:flex-start;width:40px;height:40px;border:0;background:none;color:var(--yp-muted);margin:-5px -6px 0 0}.player .hist svg{width:20px;height:20px}.player .hist.on{color:var(--primary-color);background:none}
-      .bar{height:3px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 10%,transparent)}
-      .bar i{display:block;height:100%;border-radius:2px;background:var(--primary-color);transform-origin:0 50%;transform:scaleX(0)}
+      .bar{height:2px;border-radius:1px;overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 10%,transparent)}
+      .bar i{display:block;height:100%;border-radius:1px;background:var(--primary-color);transform-origin:0 50%;transform:scaleX(0)}
       .today{margin:12px -14px -12px;padding:10px 14px 12px;border-top:1px solid var(--yp-line);font-size:12px;color:var(--yp-muted)}
       .sum{display:flex;gap:12px}.sum b{flex:1;font-weight:400}
       .sum span::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;vertical-align:middle;background:var(--c)}
