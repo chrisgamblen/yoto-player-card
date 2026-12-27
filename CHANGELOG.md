@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.0
+
+- Active buttons keep the text colour for their icon and words. The tint and outline show that they're on.
+- Buttons light up when Home Assistant accepts a command and flash red when it refuses one.
+- In the library, the card that's playing keeps its outline and the chapter that's playing has a tint, instead of coloured text.
+- A slightly larger history icon, and the same smooth motion for every change of size.
+
 ## v0.5.0
 
 - All buttons are 34px, the same as in the idle row, with a larger invisible area around them so they're still easy to tap.

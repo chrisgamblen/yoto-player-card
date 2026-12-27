@@ -5,9 +5,10 @@
  * <yoto-library-panel>  the card library (cover grid, search, chapters); the player opens it
  *                       in place, or a host card can show it somewhere else (see README, "Embedding")
  */
-const YP_VERSION = "0.5.0";
+const YP_VERSION = "0.6.0";
 const YP_LIB_TTL = 600000;    // reuse a fetched library for 10 minutes
 const YP_START_WAIT = 20000;  // how long "Starting…" stays up if the player never answers
+const YP_GLIDE = { duration: 200, easing: "cubic-bezier(.2,.7,.3,1)" }; // every change of size
 const YP_PICK_WAIT = 2500; // how long a sleep timer choice shows before it counts
 const YP_LIB = new Map();     // library per player, shared by every card on the page
 const YP_PENDING = new Map(); // player -> the card just chosen, until the player reports it
@@ -63,12 +64,20 @@ const YP_BASE_CSS = `
   .btn::after{content:"";position:absolute;inset:-6px -5px}
   .btn svg{width:15px;height:15px;flex:none}
   .btn.wide{padding:0 12px}
-  .btn.on{color:var(--primary-color);border-color:color-mix(in srgb,var(--primary-color) 55%,transparent);background:color-mix(in srgb,var(--primary-color) 12%,transparent)}
+  .btn.on{border-color:color-mix(in srgb,var(--primary-color) 55%,transparent);background:color-mix(in srgb,var(--primary-color) 12%,transparent)}
+  /* lights up when Home Assistant takes a command, red when it refuses */
+  .btn::before{content:"";position:absolute;inset:-1px;box-sizing:border-box;border-radius:inherit;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 12%,transparent);opacity:0;pointer-events:none;transition:opacity .4s;--c:var(--primary-color)}
+  .btn.lit::before,.btn.no::before{opacity:1;transition-duration:.08s}.btn.no::before{--c:var(--error-color,#db4437)}
   .cover{aspect-ratio:54/85.6; /* a Yoto card, in mm */
     overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 6%,transparent);color:var(--yp-muted)}
   .cover img{display:block;width:100%;height:100%;object-fit:cover}
   .cover.none{display:grid;place-items:center}.cover.none svg{width:42%;max-width:32px}
 `;
+
+function ypCur(el, on) {
+  el.classList.toggle("cur", on);
+  if (on) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current");
+}
 
 /* ---------- library ---------- */
 
@@ -91,15 +100,15 @@ class YotoLibraryPanel extends HTMLElement {
       .tile .cover{box-sizing:border-box;width:100%;border-radius:8px;border:1px solid var(--yp-line)}
       .tile span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:6px;font-size:12px;line-height:1.3}
       .tile small{display:block;font-size:11px;color:var(--yp-muted)}
-      .tile.cur .cover{border:2px solid color-mix(in srgb,var(--primary-color) 55%,transparent)}.tile.cur span{color:var(--primary-color)}
+      .tile.cur .cover{border:2px solid color-mix(in srgb,var(--primary-color) 55%,transparent)}
       .hero{display:flex;align-items:center;gap:14px;margin-bottom:12px}
       .hero .cover{width:96px;flex:none;border-radius:8px}
       .hero div:last-child{min-width:0}
       .hero small{display:block;margin-bottom:8px;font-size:13px;color:var(--yp-muted)}
-      .ch{display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;min-height:44px;padding:8px 4px;border:0;border-top:1px solid var(--yp-line);background:none;text-align:left}
+      .ch{display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;min-height:44px;padding:8px;border:0;border-top:1px solid var(--yp-line);background:none;text-align:left}
       .ch i{flex:none;min-width:20px;font-style:normal;text-align:right;color:var(--yp-muted);font-variant-numeric:tabular-nums}
       .ch span{min-width:0;overflow-wrap:anywhere}
-      .ch.cur,.ch.cur i{color:var(--primary-color)}
+      .ch.cur{background:color-mix(in srgb,var(--primary-color) 12%,transparent)}.ch.cur i{color:inherit}
       .msg{padding:20px 4px;text-align:center;color:var(--yp-muted)}.msg .btn{margin:12px auto 0;color:var(--primary-text-color)}
     </style>
     <div class="hd"><button class="btn bk" aria-label="Back">${YP_IC.back}</button><b></b></div>
@@ -233,23 +242,23 @@ class YotoLibraryPanel extends HTMLElement {
   _mark() {
     const st = this._hass?.states[this._entity], a = /^(playing|paused)$/.test(st?.state) ? st.attributes : {};
     const card = this._path[this._path.length - 1];
-    this._tiles?.forEach(({ it, el }) => el.classList.toggle("cur", ypSame(it.title, a.media_album_name)));
+    this._tiles?.forEach(({ it, el }) => ypCur(el, ypSame(it.title, a.media_album_name)));
     let found = false;
     this._chapters?.forEach(({ it, el }) => {
       const on = !found && ypSame(card?.title, a.media_album_name) && ypSame(it.title, a.media_title);
       found = found || on;
-      el.classList.toggle("cur", on);
+      ypCur(el, on);
     });
   }
 
   _play(card, item) {
     const entity = this._entity, p = { title: card.title, thumb: card.thumbnail, at: Date.now(), was: this._hass.states[entity] };
-    const tell = () => window.dispatchEvent(new CustomEvent("yoto-pending", { detail: { entity } }));
+    const tell = (refused) => window.dispatchEvent(new CustomEvent("yoto-pending", { detail: { entity, refused } }));
     YP_PENDING.set(entity, p);
     tell();
     // Home Assistant shows its own message when the call fails
     this._hass.callService("media_player", "play_media", { entity_id: entity, media_content_id: item.media_content_id, media_content_type: item.media_content_type })
-      .catch(() => { if (YP_PENDING.get(entity) === p) { YP_PENDING.delete(entity); tell(); } });
+      .catch(() => { if (YP_PENDING.get(entity) === p) { YP_PENDING.delete(entity); tell(true); } });
     this._path = [];
     ypFire(this, "yoto-library-close", { entity });
   }
@@ -291,7 +300,11 @@ class YotoPlayerCard extends HTMLElement {
   }
 
   connectedCallback() {
-    this._onPending = (e) => { if (e.detail.entity === this._cfg?.entity) this._update(true); };
+    this._onPending = (e) => {
+      if (e.detail.entity !== this._cfg?.entity) return;
+      this._update(true);
+      if (e.detail.refused) this._flash(this._el.lib.hidden ? this._el.choose : this._el.lib, "no", 1600);
+    };
     this._onVisible = () => { if (document.hidden) this._leaveSleep(); this._tick(); };
     window.addEventListener("yoto-pending", this._onPending);
     document.addEventListener("visibilitychange", this._onVisible);
@@ -325,7 +338,7 @@ class YotoPlayerCard extends HTMLElement {
       .mq{min-width:0;overflow:hidden;white-space:nowrap}.mq>span{display:inline-block}
       .mq.scroll{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}.mq.scroll>span{animation:yp-mq var(--t) ease-in-out infinite}
       @keyframes yp-mq{0%,20%{transform:none}50%,70%{transform:translateX(var(--d))}100%{transform:none}}
-      .player .hist{align-self:flex-start;width:40px;height:40px;border:0;background:none;color:var(--yp-muted);margin:-5px -6px 0 0}.player .hist svg{width:18px;height:18px}.player .hist.on{color:var(--primary-color);background:none}
+      .player .hist{align-self:flex-start;width:40px;height:40px;border:0;background:none;color:var(--yp-muted);margin:-5px -6px 0 0}.player .hist svg{width:20px;height:20px}.player .hist.on{color:var(--primary-color);background:none}
       .bar{height:3px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--primary-text-color) 10%,transparent)}
       .bar i{display:block;height:100%;border-radius:2px;background:var(--primary-color);transform-origin:0 50%;transform:scaleX(0)}
       .today{margin:12px -14px -12px;padding:10px 14px 12px;border-top:1px solid var(--yp-line);font-size:12px;color:var(--yp-muted)}
@@ -344,7 +357,7 @@ class YotoPlayerCard extends HTMLElement {
       .slim .player .hist{order:2;align-self:center;margin:-1px -2px -1px -4px}
       .slim .today{margin:8px -10px -8px;padding-left:10px;padding-right:10px}
       .browsing .today{display:none}
-      .choose.short span{display:none}.choose.short{padding:0;width:34px}
+      .choose.short span{display:none}.choose.short{padding:0;width:34px}.gliding{overflow:hidden;white-space:nowrap}
       .ctl .sleep{min-width:102px}.sleep span{font-variant-numeric:tabular-nums}
       .sleep.run{color:var(--warning-color,#ffa600);border-color:color-mix(in srgb,var(--warning-color,#ffa600) 55%,transparent);background:color-mix(in srgb,var(--warning-color,#ffa600) 12%,transparent)}
       .hand{transform-origin:8px 9px;transform-box:view-box}
@@ -375,13 +388,24 @@ class YotoPlayerCard extends HTMLElement {
     const $ = (s) => this.shadowRoot.querySelector(s);
     this._el = { card: $("ha-card"), player: $(".player"), cover: $(".cover"), text: $(".text"), name: $(".text b"), l1: $(".l1"), l2: $(".l2"), pz: $(".l2 em"), l2t: $(".l2 span span"),
       hist: $(".hist"), today: $(".today"), bar: $(".bar"), fill: $(".bar i"), pp: $(".pp"), stop: $(".stop"), gap: $(".gap"), lib: $(".lib"), choose: $(".choose"), sleep: $(".sleep"), sleepText: $(".sleep span"), wait: $(".wait"), hand: $(".hand") };
-    const E = this._el, call = (service) => this._hass.callService("media_player", service, { entity_id: this._cfg.entity });
-    E.pp.addEventListener("click", () => call(this._state()?.state === "playing" ? "media_pause" : "media_play"));
-    E.stop.addEventListener("click", () => call("media_stop"));
+    const E = this._el;
+    // play and pause stay lit until the player reports the change
+    const call = (btn, service, ms) => this._hass.callService("media_player", service, { entity_id: this._cfg.entity }).then(() => this._flash(btn, "lit", ms), () => this._flash(btn, "no", 1600));
+    E.pp.addEventListener("click", () => { const st = this._state(); call(E.pp, st?.state === "playing" ? "media_pause" : "media_play", () => (this._state() === st ? 5000 : 0)); });
+    E.stop.addEventListener("click", () => call(E.stop, "media_stop", 1500));
     E.lib.addEventListener("click", () => this._openLibrary());
     E.choose.addEventListener("click", () => this._openLibrary());
     E.sleep.addEventListener("click", () => this._tapSleep());
     E.hist.addEventListener("click", () => this._resize(() => this._toggleToday(E.today.hidden)));
+  }
+
+  _flash(btn, cls, ms) {
+    if (typeof ms === "function") ms = ms();
+    clearTimeout(btn._flash);
+    btn.classList.remove("lit", "no");
+    if (!ms) return;
+    btn.classList.add(cls);
+    btn._flash = setTimeout(() => btn.classList.remove(cls), ms);
   }
 
   _state() { return this._hass?.states[this._cfg.entity]; }
@@ -435,7 +459,7 @@ class YotoPlayerCard extends HTMLElement {
     E.choose.hidden = loaded;
     E.pp.disabled = E.stop.disabled = !live;
     E.choose.disabled = offline;
-    if (E.pp._on !== playing) { E.pp._on = playing; E.pp.innerHTML = playing ? YP_IC.pause : YP_IC.play; E.pp.classList.toggle("on", playing); E.pp.setAttribute("aria-label", playing ? "Pause" : "Play"); }
+    if (E.pp._on !== playing) { E.pp._on = playing; if (E.pp.classList.contains("lit")) this._flash(E.pp); E.pp.innerHTML = playing ? YP_IC.pause : YP_IC.play; E.pp.classList.toggle("on", playing); E.pp.setAttribute("aria-label", playing ? "Pause" : "Play"); }
 
     const run = !!tm && /^(active|paused)$/.test(tm.state);
     this._end = tm?.state === "active" ? Date.parse(tm.attributes.finishes_at) : null;
@@ -444,7 +468,8 @@ class YotoPlayerCard extends HTMLElement {
     E.sleep.hidden = !tm || tm.state === "unavailable" || !(loaded || run);
     E.sleep.classList.toggle("run", run);
     // a timer still running takes the room of the button's words
-    E.choose.classList.toggle("short", run);
+    const short = () => E.choose.classList.toggle("short", run);
+    if (was === false && !loaded) this._glide(E.choose, short); else short(); // it only just appeared
     E.choose.setAttribute("aria-label", "Choose a card");
     // the timer changed, here or elsewhere, or there is nothing left to time
     if (this._pick && (this._pick.was !== tm?.state || E.sleep.hidden)) this._setPick(null);
@@ -457,11 +482,19 @@ class YotoPlayerCard extends HTMLElement {
     if (h && !this._panel) this._growFrom(h);
   }
 
+  _glide(btn, change) {
+    const from = btn.offsetWidth;
+    change();
+    const to = btn.offsetWidth;
+    if (!from || !to || from === to || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    btn.classList.add("gliding");
+    btn.animate([{ width: `${from}px` }, { width: `${to}px` }], YP_GLIDE).finished.catch(() => {}).then(() => btn.classList.remove("gliding"));
+  }
   _growFrom(h) {
     const c = this._el.card;
     this._grow?.cancel();
     const to = this._growTo = c.offsetHeight;
-    if (h !== to && !matchMedia("(prefers-reduced-motion:reduce)").matches) this._grow = c.animate([{ height: `${h}px` }, { height: `${to}px` }], { duration: 220, easing: "ease-out" });
+    if (h !== to && !matchMedia("(prefers-reduced-motion:reduce)").matches) this._grow = c.animate([{ height: `${h}px` }, { height: `${to}px` }], YP_GLIDE);
   }
   _resize(change) {
     const h = this._el.card.offsetHeight;
@@ -587,8 +620,10 @@ class YotoPlayerCard extends HTMLElement {
     k.sent = true;
     // the timer's own change clears the choice; if none comes, the button goes back by itself
     this._pickTimer = setTimeout(() => this._setPick(null), 3000);
-    if (k.min) this._hass.callService("timer", "start", { entity_id: id, duration: k.min * 60 });
-    else this._hass.callService("timer", "cancel", { entity_id: id });
+    this._hass.callService("timer", k.min ? "start" : "cancel", { entity_id: id, ...(k.min ? { duration: k.min * 60 } : {}) }).catch(() => {
+      if (this._pick === k) this._setPick(null);
+      this._flash(this._el.sleep, "no", 1600);
+    });
   }
   // the card is closed or the screen goes off: a length already picked still counts
   _leaveSleep() {
